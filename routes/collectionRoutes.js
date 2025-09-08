@@ -1,7 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const multer = require('multer');
+const sharp = require('sharp');
 const path = require('path');
+const fs = require('fs');
 const {
   createCollection,
   getCollections,
@@ -9,6 +11,7 @@ const {
   updateCollection,
   deleteCollection
 } = require('../controllers/collectionController');
+const Collection = require('../models/Collection');
 
 // Multer setup
 const storage = multer.diskStorage({
@@ -21,26 +24,53 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage });
 
+// Image compression middleware
+const compressImage = async (req, res, next) => {
+  try {
+    if (!req.file) return next();
+
+    const inputPath = req.file.path;
+    const compressedName = `${Date.now()}-compressed.webp`;
+    const outputPath = path.join('uploads', compressedName);
+
+    await sharp(inputPath)
+      .resize({ width: 1200 }) // Adjust max width
+      .webp({ quality: 80 }) // Compression
+      .toFile(outputPath);
+
+    fs.unlinkSync(inputPath); // Delete original
+
+    req.file.filename = compressedName;
+    req.file.path = outputPath;
+    next();
+  } catch (error) {
+    console.error('Image compression error:', error);
+    next(error);
+  }
+};
+
 // Routes
-router.post('/post', upload.single('image'), createCollection);
+router.post('/post', upload.single('image'), compressImage, createCollection);
 router.get('/getall', getCollections);
 router.get('/get/:id', getCollectionById);
 
-// **Updated PUT route - image optional**
 router.put('/update/:id', (req, res, next) => {
-  // Handle file upload if it exists, else continue
   const middleware = upload.single('image');
-  middleware(req, res, function (err) {
+  middleware(req, res, async (err) => {
     if (err && err.code !== 'LIMIT_UNEXPECTED_FILE') {
       return res.status(400).json({ error: 'File upload error', details: err.message });
     }
-    next();
+    if (req.file) {
+      await compressImage(req, res, next);
+    } else {
+      next();
+    }
   });
 }, updateCollection);
 
 router.get('/getByName/:name', async (req, res) => {
   try {
-    const collection = await Collection.findOne({ 
+    const collection = await Collection.findOne({
       name: new RegExp(`^${req.params.name}$`, 'i') // case-insensitive
     });
     if (!collection) return res.status(404).json({ message: 'Collection not found' });
@@ -49,7 +79,6 @@ router.get('/getByName/:name', async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 });
-
 
 router.delete('/delete/:id', deleteCollection);
 

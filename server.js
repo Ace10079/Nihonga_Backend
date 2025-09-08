@@ -22,6 +22,9 @@ app.use('/api/stock', require('./routes/stockRoutes'));
 app.use('/api/landing', require('./routes/landingRoutes'));
 app.use('/api/admin', require('./routes/adminRoutes'));
 app.use('/api/user', require('./routes/userRoutes'));
+app.use('/api/cart', require('./routes/cartRoutes'));
+app.use('/api/orders', require('./routes/orderRoutes'));
+
 
 app.get('/', (req, res) => {
   res.send('✅ API is running...');
