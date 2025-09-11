@@ -1,49 +1,61 @@
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const heroController = require('../controllers/heroController');
-const multer = require('multer');
-const path = require('path');
-const sharp = require('sharp');
-const fs = require('fs');
+const heroController = require("../controllers/heroController");
+const multer = require("multer");
+const sharp = require("sharp");
+const path = require("path");
+const fs = require("fs");
 
-// Temporary Multer Storage
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, 'uploads/'),
-  filename: (req, file, cb) => cb(null, `${Date.now()}${path.extname(file.originalname)}`)
-});
-
+// ========================
+// Multer (memory storage)
+// ========================
+const storage = multer.memoryStorage();
 const upload = multer({ storage });
 
-// Middleware to optimize uploaded image with Sharp
+// Ensure uploads folder exists
+const uploadDir = path.join(__dirname, "../uploads");
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir, { recursive: true });
+}
+
+// ========================
+// Image optimization middleware
+// ========================
 const optimizeImage = async (req, res, next) => {
   if (!req.file) return next();
 
-  const filePath = path.join(__dirname, '..', req.file.path);
-  const optimizedPath = path.join('uploads', `optimized-${Date.now()}.webp`);
-
   try {
-    await sharp(filePath)
-      .resize({ width: 1200 }) // Adjust max width for heroes
-      .toFormat('webp')
-      .webp({ quality: 80 })
-      .toFile(optimizedPath);
+    const outputPath = path.join(uploadDir, `${Date.now()}.webp`);
 
-    // Replace original file with optimized one
-    fs.unlinkSync(filePath);
-    req.file.path = optimizedPath;
-    req.file.filename = path.basename(optimizedPath);
+    await sharp(req.file.buffer)
+      .resize({ width: 1200 }) // max width for hero images
+      .webp({ quality: 80 })
+      .toFile(outputPath);
+
+    // Update req.file to reference optimized image
+    req.file.filename = path.basename(outputPath);
+    req.file.path = outputPath;
 
     next();
   } catch (error) {
-    console.error('Sharp optimization error:', error);
-    next(); // Continue without blocking request
+    console.error("Sharp optimization error:", error);
+    next(error); // Pass to error handler
   }
 };
 
+// ========================
 // Routes
-router.get('/getall', heroController.getAll);
-router.post('/post', upload.single('image'), optimizeImage, heroController.create);
-router.put('/:id', upload.single('image'), optimizeImage, heroController.update);
-router.delete('/:id', heroController.delete);
+// ========================
+router.get("/getall", heroController.getAll);
+router.post("/post", upload.single("image"), optimizeImage, heroController.create);
+router.put("/:id", upload.single("image"), optimizeImage, heroController.update);
+router.delete("/:id", heroController.delete);
+
+// ========================
+// Error handling
+// ========================
+router.use((error, req, res, next) => {
+  res.status(500).json({ error: error.message });
+});
 
 module.exports = router;

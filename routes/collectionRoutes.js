@@ -1,85 +1,112 @@
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const multer = require('multer');
-const sharp = require('sharp');
-const path = require('path');
-const fs = require('fs');
+const multer = require("multer");
+const sharp = require("sharp");
+const path = require("path");
+const fs = require("fs");
+
 const {
   createCollection,
   getCollections,
   getCollectionById,
   updateCollection,
-  deleteCollection
-} = require('../controllers/collectionController');
-const Collection = require('../models/Collection');
+  deleteCollection,
+} = require("../controllers/collectionController");
+const Collection = require("../models/Collection");
 
-// Multer setup
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, 'uploads/'); // ensure this folder exists
-  },
-  filename: (req, file, cb) => {
-    cb(null, Date.now() + path.extname(file.originalname));
-  }
-});
+// ========================
+// Multer setup (memory storage)
+// ========================
+const storage = multer.memoryStorage();
 const upload = multer({ storage });
 
+// Ensure uploads folder exists
+const uploadDir = path.join(__dirname, "../uploads");
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir, { recursive: true });
+}
+
+// ========================
 // Image compression middleware
+// ========================
 const compressImage = async (req, res, next) => {
   try {
     if (!req.file) return next();
 
-    const inputPath = req.file.path;
-    const compressedName = `${Date.now()}-compressed.webp`;
-    const outputPath = path.join('uploads', compressedName);
+    const outputPath = path.join(uploadDir, `${Date.now()}.webp`);
 
-    await sharp(inputPath)
-      .resize({ width: 1200 }) // Adjust max width
-      .webp({ quality: 80 }) // Compression
+    // Convert to webp and resize
+    await sharp(req.file.buffer)
+      .resize({ width: 1200 }) // Resize width max 1200px
+      .webp({ quality: 80 })   // Compress quality
       .toFile(outputPath);
 
-    fs.unlinkSync(inputPath); // Delete original
-
-    req.file.filename = compressedName;
+    // Update req.file to point to new compressed file
+    req.file.filename = path.basename(outputPath);
     req.file.path = outputPath;
+
     next();
   } catch (error) {
-    console.error('Image compression error:', error);
+    console.error("Image compression error:", error);
     next(error);
   }
 };
 
+// ========================
 // Routes
-router.post('/post', upload.single('image'), compressImage, createCollection);
-router.get('/getall', getCollections);
-router.get('/get/:id', getCollectionById);
+// ========================
 
-router.put('/update/:id', (req, res, next) => {
-  const middleware = upload.single('image');
-  middleware(req, res, async (err) => {
-    if (err && err.code !== 'LIMIT_UNEXPECTED_FILE') {
-      return res.status(400).json({ error: 'File upload error', details: err.message });
-    }
-    if (req.file) {
-      await compressImage(req, res, next);
-    } else {
+// Create collection
+router.post("/post", upload.single("image"), compressImage, createCollection);
+
+// Get all collections
+router.get("/getall", getCollections);
+
+// Get single collection
+router.get("/get/:id", getCollectionById);
+
+// Update collection
+router.put(
+  "/update/:id",
+  upload.single("image"),
+  async (req, res, next) => {
+    try {
+      if (req.file) {
+        await compressImage(req, res, () => {});
+      }
       next();
+    } catch (error) {
+      res
+        .status(400)
+        .json({ error: "Image processing error", details: error.message });
     }
-  });
-}, updateCollection);
+  },
+  updateCollection
+);
 
-router.get('/getByName/:name', async (req, res) => {
+// Get by name (case-insensitive)
+router.get("/getByName/:name", async (req, res) => {
   try {
     const collection = await Collection.findOne({
-      name: new RegExp(`^${req.params.name}$`, 'i') // case-insensitive
+      name: new RegExp(`^${req.params.name}$`, "i"),
     });
-    if (!collection) return res.status(404).json({ message: 'Collection not found' });
+    if (!collection) {
+      return res.status(404).json({ message: "Collection not found" });
+    }
     res.json(collection);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
 });
 
-router.delete('/delete/:id', deleteCollection);
+// Delete collection
+router.delete("/delete/:id", deleteCollection);
+
+// ========================
+// Error handling middleware
+// ========================
+router.use((error, req, res, next) => {
+  res.status(500).json({ error: error.message });
+});
 
 module.exports = router;
