@@ -11,6 +11,9 @@ const userSchema = new mongoose.Schema({
   state: { type: String },
   pincode: { type: String },
   isActive: { type: Boolean, default: true },
+
+  // ✅ Wishlist: array of Product IDs
+  wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
 }, { timestamps: true });
 
 module.exports = mongoose.model('User', userSchema);

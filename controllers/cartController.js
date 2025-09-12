@@ -1,3 +1,4 @@
+const Cart = require("../models/Cart");
 const cartService = require("../services/cartService");
 
 const getCart = async (req, res) => {
@@ -51,5 +52,13 @@ const clearCart = async (req, res) => {
     return res.status(500).json({ message: "Failed to clear cart" });
   }
 };
-
-module.exports = { getCart, addToCart, updateQuantity, removeFromCart, clearCart };
+const getAllCarts = async (req, res) => {
+  try {
+    const carts = await Cart.find(); // Remove populate for now
+    res.json(carts);
+  } catch (e) {
+    console.error("Cart fetch error:", e);
+    res.status(500).json({ message: "Failed to fetch all carts", error: e.message });
+  }
+};
+module.exports = { getCart, addToCart, updateQuantity, removeFromCart, clearCart,getAllCarts };

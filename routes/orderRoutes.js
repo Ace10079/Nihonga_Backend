@@ -4,7 +4,11 @@ const router = express.Router();
 const {
   placeOrder,
   getOrdersByUser,
-  getOrderById
+  getOrderById,
+  updateOrderStatus,
+  cancelOrder,
+  refundOrder,
+  generateInvoice
 } = require("../controllers/orderController");
 
 // Place order
@@ -26,6 +30,19 @@ router.get("/getall", async (req, res) => {
 
 // Get single order (keep this last)
 router.get("/:id", getOrderById);
+
+// Update order status
+router.put("/:id/status", updateOrderStatus);
+
+// Cancel order
+router.put("/:id/cancel", cancelOrder);
+
+// Refund order
+router.put("/:id/refund", refundOrder);
+
+// Download invoice
+router.get("/:id/invoice", generateInvoice);
+
 
   
 module.exports = router;

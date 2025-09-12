@@ -5,7 +5,7 @@ const {
   addToCart,
   updateQuantity,
   removeFromCart,
-  clearCart
+  clearCart, getAllCarts
 } = require("../controllers/cartController");
 
 // GET /api/cart/:userId
@@ -22,5 +22,8 @@ router.delete("/remove", removeFromCart);
 
 // DELETE /api/cart/clear/:userId
 router.delete("/clear/:userId", clearCart);
+// routes/cartRoutes.js
+
+router.get("/all", getAllCarts);
 
 module.exports = router;

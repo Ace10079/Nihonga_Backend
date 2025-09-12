@@ -9,7 +9,7 @@ const orderSchema = new mongoose.Schema({
       productName: { type: String, required: true },
       size: { type: String },
       quantity: { type: Number, required: true, min: 1 },
-      price: { type: Number, required: true } // snapshot of price
+      price: { type: Number, required: true }
     }
   ],
   address: {
@@ -23,8 +23,29 @@ const orderSchema = new mongoose.Schema({
   totalAmount: { type: Number, required: true },
   paymentMethod: { type: String, enum: ["COD", "Online"], default: "COD" },
   paymentStatus: { type: String, enum: ["pending", "paid", "failed", "refunded"], default: "pending" },
+
+  // ✅ Current status
   orderStatus: { type: String, enum: ["placed", "confirmed", "shipped", "delivered", "cancelled"], default: "placed" },
-  notes: { type: String },
+
+  // ✅ Track history of status updates
+  statusHistory: [
+    {
+      status: String,
+      changedAt: { type: Date, default: Date.now },
+      changedBy: String // e.g., "admin" or "system"
+    }
+  ],
+
+  // ✅ Logs (extra notes or actions)
+  logs: [
+    {
+      message: String,
+      createdAt: { type: Date, default: Date.now }
+    }
+  ],
+
+  notes: { type: String }
 }, { timestamps: true });
+
 
 module.exports = mongoose.model("Order", orderSchema);
